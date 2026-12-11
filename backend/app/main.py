@@ -1,9 +1,12 @@
+
 from fastapi import FastAPI
+
+from app.routers.auth import router as auth_router
 
 app = FastAPI(
     title="Event Ticket Booking System",
     description="REST API for managing events and ticket bookings",
-    version="1.0.0"
+    version="1.0.0",
 )
 
 
@@ -11,5 +14,8 @@ app = FastAPI(
 def health_check():
     return {
         "status": "healthy",
-        "message": "Event Ticket Booking API is running"
+        "message": "Event Ticket Booking API is running",
     }
+
+
+app.include_router(auth_router)
