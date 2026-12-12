@@ -306,7 +306,7 @@ The generated production files are placed in the `dist/` directory.
 
 **Registration**
 
-![Registration](screenshots\register.png)
+![Registration](screenshots/register.png)
 
 ### Ticket Booking
 
