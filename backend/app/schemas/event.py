@@ -9,6 +9,8 @@ from pydantic import (
     field_validator,
 )
 
+class AddSeatsRequest(BaseModel):
+    seats: int = Field(gt=0)
 
 class EventCreate(BaseModel):
     event_code: str = Field(min_length=3, max_length=50)

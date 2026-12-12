@@ -200,6 +200,71 @@ def test_events_search_and_category_can_be_combined(
 
 
 
+def test_event_search_by_date_range(client, sample_event):
+    event_date = sample_event.event_datetime
+
+    start_date = event_date - timedelta(days=1)
+    end_date = event_date + timedelta(days=1)
+
+    response = client.get(
+        "/events/search",
+        params={
+            "start_date": start_date.isoformat(),
+            "end_date": end_date.isoformat(),
+        },
+    )
+
+    assert response.status_code == 200
+    assert any(
+        event["id"] == sample_event.id
+        for event in response.json()
+    )
+
+
+def test_event_search_by_price_range(client, sample_event):
+    response = client.get(
+        "/events/search",
+        params={
+            "min_price": "400",
+            "max_price": "600",
+        },
+    )
+
+    assert response.status_code == 200
+    assert any(
+        event["id"] == sample_event.id
+        for event in response.json()
+    )
+
+
+
+def test_event_search_combines_all_filters(client, sample_event):
+    event_date = sample_event.event_datetime
+
+    response = client.get(
+        "/events/search",
+        params={
+            "name": sample_event.name[:4],
+            "venue": sample_event.venue[:4],
+            "category": sample_event.category,
+            "start_date": (
+                event_date - timedelta(days=1)
+            ).isoformat(),
+            "end_date": (
+                event_date + timedelta(days=1)
+            ).isoformat(),
+            "min_price": "400",
+            "max_price": "600",
+        },
+    )
+
+    assert response.status_code == 200
+    assert any(
+        event["id"] == sample_event.id
+        for event in response.json()
+    )
+
+
 
 def test_get_event_by_id(client, sample_event):
     response = client.get(f"/events/{sample_event.id}")
@@ -277,6 +342,66 @@ def test_event_capacity_cannot_drop_below_booked_tickets(
     )
 
     assert response.status_code == 409
+
+
+
+###############
+
+
+def test_admin_can_add_event_seats(
+    client,
+    admin_headers,
+    sample_event,
+):
+    response = client.post(
+        f"/events/{sample_event.id}/add-seats",
+        json={"seats": 50},
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["seats_available"] == 150
+
+
+def test_normal_user_cannot_add_event_seats(
+    client,
+    user_headers,
+    sample_event,
+):
+    response = client.post(
+        f"/events/{sample_event.id}/add-seats",
+        json={"seats": 50},
+        headers=user_headers,
+    )
+
+    assert response.status_code == 403
+
+
+def test_add_seats_rejects_zero_seats(
+    client,
+    admin_headers,
+    sample_event,
+):
+    response = client.post(
+        f"/events/{sample_event.id}/add-seats",
+        json={"seats": 0},
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 422
+
+
+def test_add_seats_rejects_nonexistent_event(
+    client,
+    admin_headers,
+):
+    response = client.post(
+        "/events/999999/add-seats",
+        json={"seats": 50},
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 404
 
 
 # --------------------------------------------------

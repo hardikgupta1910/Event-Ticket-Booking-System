@@ -1,11 +1,18 @@
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
-
+from decimal import Decimal
+from datetime import datetime
 from app.database import get_db
 from app.dependencies import get_current_admin
 from app.models import Event, Booking, BookingStatus, User
-from app.schemas.event import EventCreate, EventUpdate, EventResponse
+from app.schemas.event import (
+    EventCreate,
+    EventUpdate,
+    EventResponse,
+    AddSeatsRequest,
+)
+
 
 router = APIRouter(prefix="/events", tags=["Events"])
 
@@ -79,6 +86,60 @@ def list_events(
 
 
 
+@router.get("/search", response_model=list[EventResponse])
+def search_events(
+    name: str | None = Query(default=None, min_length=1),
+    venue: str | None = Query(default=None, min_length=1),
+    category: str | None = Query(default=None, min_length=1),
+    start_date: datetime | None = None,
+    end_date: datetime | None = None,
+    min_price: Decimal | None = Query(default=None, ge=0),
+    max_price: Decimal | None = Query(default=None, ge=0),
+    db: Session = Depends(get_db),
+):
+    if start_date and end_date and start_date > end_date:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Start date cannot be after end date",
+        )
+
+    if min_price is not None and max_price is not None:
+        if min_price > max_price:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Minimum price cannot exceed maximum price",
+            )
+
+    query = db.query(Event)
+
+    if name:
+        query = query.filter(Event.name.ilike(f"%{name.strip()}%"))
+
+    if venue:
+        query = query.filter(Event.venue.ilike(f"%{venue.strip()}%"))
+
+    if category:
+        query = query.filter(
+            Event.category.ilike(f"%{category.strip()}%")
+        )
+
+    if start_date:
+        query = query.filter(Event.event_datetime >= start_date)
+
+    if end_date:
+        query = query.filter(Event.event_datetime <= end_date)
+
+    if min_price is not None:
+        query = query.filter(Event.ticket_price >= min_price)
+
+    if max_price is not None:
+        query = query.filter(Event.ticket_price <= max_price)
+
+    return query.order_by(Event.event_datetime.asc()).all()
+
+
+
+
 @router.get("/{event_id}", response_model=EventResponse)
 def get_event(
     event_id: int,
@@ -93,6 +154,40 @@ def get_event(
         )
 
     return event
+
+
+@router.post("/{event_id}/add-seats", response_model=EventResponse)
+def add_event_seats(
+    event_id: int,
+    request: AddSeatsRequest,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    result = (
+        db.query(Event)
+        .filter(Event.id == event_id)
+        .update(
+            {
+                Event.seats_available: (
+                    Event.seats_available + request.seats
+                )
+            },
+            synchronize_session=False,
+        )
+    )
+
+    if result == 0:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Event not found",
+        )
+
+    db.commit()
+
+    event = db.query(Event).filter(Event.id == event_id).first()
+
+    return event
+
 
 
 @router.patch("/{event_id}", response_model=EventResponse)
