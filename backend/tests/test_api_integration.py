@@ -148,6 +148,59 @@ def test_event_list_is_public(client, sample_event):
     assert response.json()[0]["event_code"] == sample_event.event_code
 
 
+
+def test_events_can_be_searched_by_name(client, sample_event):
+    response = client.get(
+        "/events/",
+        params={"search": sample_event.name[:4]},
+    )
+
+    assert response.status_code == 200
+    assert any(
+        event["id"] == sample_event.id
+        for event in response.json()
+    )
+
+
+def test_events_can_be_filtered_by_category(client, sample_event):
+    response = client.get(
+        "/events/",
+        params={"category": sample_event.category},
+    )
+
+    assert response.status_code == 200
+    assert all(
+        event["category"].lower() == sample_event.category.lower()
+        for event in response.json()
+    )
+    assert any(
+        event["id"] == sample_event.id
+        for event in response.json()
+    )
+
+
+def test_events_search_and_category_can_be_combined(
+    client,
+    sample_event,
+):
+    response = client.get(
+        "/events/",
+        params={
+            "search": sample_event.name[:4],
+            "category": sample_event.category,
+        },
+    )
+
+    assert response.status_code == 200
+    assert any(
+        event["id"] == sample_event.id
+        for event in response.json()
+    )
+
+
+
+
+
 def test_get_event_by_id(client, sample_event):
     response = client.get(f"/events/{sample_event.id}")
 

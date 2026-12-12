@@ -46,19 +46,37 @@ def create_event(
     return event
 
 
+
 @router.get("/", response_model=list[EventResponse])
 def list_events(
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=20, ge=1, le=100),
+    search: str | None = Query(default=None, min_length=1),
+    category: str | None = Query(default=None, min_length=2),
     db: Session = Depends(get_db),
 ):
+    query = db.query(Event)
+
+    if search:
+        search_term = f"%{search.strip()}%"
+        query = query.filter(
+            Event.name.ilike(search_term)
+            | Event.venue.ilike(search_term)
+        )
+
+    if category:
+        query = query.filter(
+            Event.category.ilike(category.strip())
+        )
+
     return (
-        db.query(Event)
+        query
         .order_by(Event.event_datetime.asc())
         .offset(skip)
         .limit(limit)
         .all()
     )
+
 
 
 @router.get("/{event_id}", response_model=EventResponse)
@@ -100,7 +118,6 @@ def update_event(
             detail="No fields provided for update",
         )
 
-    # Prevent reducing capacity below the number of confirmed tickets.
     if "seats_available" in updates:
         confirmed_tickets = (
             db.query(Booking)
@@ -142,7 +159,6 @@ def delete_event(
             detail="Event not found",
         )
 
-    # Preserve booking history and avoid foreign-key violations.
     existing_booking = (
         db.query(Booking)
         .filter(Booking.event_id == event_id)
