@@ -341,6 +341,7 @@ AI tools were used as development assistants during the implementation of this p
 
 ### AI Tools Used
 - ChatGPT
+- Perplexity
 
 ### How AI Was Used
 - Assisted with backend implementation and debugging.
