@@ -289,26 +289,37 @@ npm run build
 
 The generated production files are placed in the `dist/` directory.
 
+
 ## Screenshots
 
 ### Homepage
-![Homepage](screenshots/homepage-hero.png)
 
-### Events Listing
-![Events](screenshots/events-listing.png)
+![Eventora Homepage](screenshots/homepage-1.png)
+
+![Homepage Footer](screenshots/homepage-2.png)
 
 ### Authentication
+
+**Login**
+
 ![Login](screenshots/login.png)
-![Register](screenshots/register.png)
+
+**Registration**
+
+![Registration](screenshots/register.png)
 
 ### Ticket Booking
+
 ![Ticket Booking](screenshots/ticket-booking.png)
 
 ### My Bookings
+
 ![My Bookings](screenshots/my-bookings.png)
 
 ### Admin Event Management
+
 ![Event Creation](screenshots/event-creation-1.png)
+
 ![Event Management](screenshots/event-creation-2.png)
 
 
