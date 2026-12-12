@@ -33,6 +33,27 @@ function App() {
   const [error, setError] = useState("");
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [mobileMenu, setMobileMenu] = useState(false);
+  const [authMode, setAuthMode] = useState(null);
+  const [authForm, setAuthForm] = useState({
+    username: "",
+    email: "",
+    password: "",
+  });
+  const [currentUser, setCurrentUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authError, setAuthError] = useState("");
+  const [authMessage, setAuthMessage] = useState("");
+  const [bookingTickets, setBookingTickets] = useState(1);
+  const [bookingLoading, setBookingLoading] = useState(false);
+  const [bookingError, setBookingError] = useState("");
+  const [bookingMessage, setBookingMessage] = useState("");
+const [bookings, setBookings] = useState([]);
+const [bookingsOpen, setBookingsOpen] = useState(false);
+const [bookingsLoading, setBookingsLoading] = useState(false);
+const [bookingsError, setBookingsError] = useState("");
+
+
+
 
   useEffect(() => {
     const controller = new AbortController();
@@ -59,7 +80,7 @@ function App() {
         if (err.code !== "ERR_CANCELED") {
           setError(
             err.response?.data?.detail ||
-              "Unable to load events. Check that the backend is running."
+            "Unable to load events. Check that the backend is running."
           );
         }
       } finally {
@@ -75,6 +96,26 @@ function App() {
     };
   }, [search, activeCategory]);
 
+
+  useEffect(() => {
+    const token = localStorage.getItem("access_token");
+
+    if (!token) return;
+
+    axios
+      .get(`${API}/auth/me`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      })
+      .then((response) => {
+        setCurrentUser(response.data);
+      })
+      .catch(() => {
+        localStorage.removeItem("access_token");
+        setCurrentUser(null);
+      });
+  }, []);
   const featuredEvent = events[0];
   const remainingEvents = events.slice(1);
 
@@ -94,6 +135,192 @@ function App() {
     }).format(value);
   }
 
+  async function handleAuthSubmit(e) {
+    e.preventDefault();
+
+    setAuthLoading(true);
+    setAuthError("");
+    setAuthMessage("");
+
+    try {
+      if (authMode === "register") {
+        await axios.post(`${API}/auth/register`, {
+          username: authForm.username,
+          email: authForm.email,
+          password: authForm.password,
+        });
+
+        setAuthMode("login");
+        setAuthForm({
+          username: "",
+          email: authForm.email,
+          password: "",
+        });
+
+        setAuthMessage("Account created. You can now log in.");
+        return;
+      }
+
+      const response = await axios.post(`${API}/auth/login`, {
+        email: authForm.email,
+        password: authForm.password,
+      });
+
+      const token = response.data.access_token;
+
+      localStorage.setItem("access_token", token);
+
+      const profileResponse = await axios.get(`${API}/auth/me`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      setCurrentUser(profileResponse.data);
+      setAuthMode(null);
+      setAuthForm({ username: "", email: "", password: "" });
+    } catch (err) {
+      setAuthError(
+        err.response?.data?.detail || "Something went wrong. Please try again."
+      );
+    } finally {
+      setAuthLoading(false);
+    }
+  }
+
+  function handleLogout() {
+    localStorage.removeItem("access_token");
+    setCurrentUser(null);
+    setAuthMode(null);
+    setAuthForm({ username: "", email: "", password: "" });
+  }
+  async function handleBooking() {
+    if (!currentUser) {
+      setSelectedEvent(null);
+      openAuth("login");
+      return;
+    }
+
+    if (!selectedEvent || bookingTickets < 1) return;
+
+    const token = localStorage.getItem("access_token");
+
+    setBookingLoading(true);
+    setBookingError("");
+    setBookingMessage("");
+
+    try {
+      const response = await axios.post(
+        `${API}/bookings/`,
+        {
+          event_id: selectedEvent.id,
+          tickets: Number(bookingTickets),
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      const updatedSeats =
+        selectedEvent.seats_available - Number(bookingTickets);
+
+      setSelectedEvent({
+        ...selectedEvent,
+        seats_available: updatedSeats,
+      });
+
+      setEvents((previousEvents) =>
+        previousEvents.map((event) =>
+          event.id === selectedEvent.id
+            ? { ...event, seats_available: updatedSeats }
+            : event
+        )
+      );
+
+      setBookingMessage(
+        `Booking successful! Booking ID: ${response.data.id}`
+      );
+
+      setBookingTickets(1);
+    } catch (err) {
+      setBookingError(
+        err.response?.data?.detail || "Booking failed. Please try again."
+      );
+    } finally {
+      setBookingLoading(false);
+    }
+  }
+
+  async function loadMyBookings() {
+  const token = localStorage.getItem("access_token");
+
+  setBookingsLoading(true);
+  setBookingsError("");
+
+  try {
+    const response = await axios.get(`${API}/bookings/my`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    setBookings(response.data);
+  } catch (err) {
+    setBookingsError(
+      err.response?.data?.detail || "Unable to load your bookings."
+    );
+  } finally {
+    setBookingsLoading(false);
+  }
+}
+
+async function handleOpenBookings() {
+  if (!currentUser) {
+    openAuth("login");
+    return;
+  }
+
+  setBookingsOpen(true);
+  await loadMyBookings();
+}
+
+async function handleCancelBooking(bookingId) {
+  const confirmed = window.confirm(
+    "Are you sure you want to cancel this booking?"
+  );
+
+  if (!confirmed) return;
+
+  const token = localStorage.getItem("access_token");
+
+  try {
+    await axios.post(
+      `${API}/bookings/${bookingId}/cancel`,
+      {},
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    await loadMyBookings();
+  } catch (err) {
+    setBookingsError(
+      err.response?.data?.detail || "Unable to cancel this booking."
+    );
+  }
+}
+
+  function openAuth(mode) {
+    setAuthMode(mode);
+    setAuthError("");
+    setAuthMessage("");
+    setAuthForm({ username: "", email: "", password: "" });
+  }
+
   return (
     <main className="app-shell">
       <nav className="navbar">
@@ -111,12 +338,30 @@ function App() {
         </div>
 
         <div className="nav-actions">
-          <button className="nav-login" onClick={() => alert("Login will be connected in Phase 2.")}>
-            Log in
-          </button>
-          <button className="nav-signup" onClick={() => alert("Registration will be connected in Phase 2.")}>
-            Get started <ArrowRight size={16} />
-          </button>
+          {currentUser ? (
+           <>
+  <span className="nav-user">
+    Hi, {currentUser.username}
+  </span>
+
+  <button className="nav-login" onClick={handleOpenBookings}>
+    My Bookings
+  </button>
+
+  <button className="nav-login" onClick={handleLogout}>
+    Log out
+  </button>
+</>
+          ) : (
+            <>
+              <button className="nav-login" onClick={() => openAuth("login")}>
+                Log in
+              </button>
+              <button className="nav-signup" onClick={() => openAuth("register")}>
+                Get started <ArrowRight size={16} />
+              </button>
+            </>
+          )}
         </div>
 
         <button
@@ -218,9 +463,8 @@ function App() {
           {categories.map((category) => (
             <button
               key={category}
-              className={`category-chip ${
-                activeCategory === category ? "active" : ""
-              }`}
+              className={`category-chip ${activeCategory === category ? "active" : ""
+                }`}
               onClick={() => setActiveCategory(category)}
             >
               {category}
@@ -333,6 +577,211 @@ function App() {
         <p>Made for the moments that matter.</p>
         <span>© 2026 EVENTORA</span>
       </footer>
+      {bookingsOpen && (
+  <div
+    className="modal-backdrop"
+    onClick={() => setBookingsOpen(false)}
+  >
+    <div
+      className="event-modal bookings-modal"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <button
+        className="modal-close"
+        onClick={() => setBookingsOpen(false)}
+      >
+        <X size={20} />
+      </button>
+
+      <div className="section-kicker">YOUR EXPERIENCES</div>
+      <h2>My Bookings.</h2>
+      <p className="auth-subtitle">
+        All your event reservations in one place.
+      </p>
+
+      {bookingsLoading ? (
+        <div className="loading-state">
+          <div className="loader" />
+          <p>Loading your bookings...</p>
+        </div>
+      ) : bookingsError ? (
+        <div className="auth-error">{bookingsError}</div>
+      ) : bookings.length === 0 ? (
+        <div className="empty-state">
+          <Ticket size={32} />
+          <h3>No bookings yet.</h3>
+          <p>Your confirmed bookings will appear here.</p>
+        </div>
+      ) : (
+        <div className="bookings-list">
+          {bookings.map((booking) => (
+            <div className="booking-item" key={booking.id}>
+              <div className="booking-item-header">
+                <span>BOOKING #{booking.id}</span>
+                <span
+                  className={`booking-status ${
+                    booking.status?.toLowerCase() === "confirmed"
+                      ? "status-confirmed"
+                      : "status-cancelled"
+                  }`}
+                >
+                  {booking.status}
+                </span>
+              </div>
+
+              <h3>Event #{booking.event_id}</h3>
+
+              <div className="booking-details">
+                <span>Tickets: {booking.tickets}</span>
+                <span>
+                  Total: {formatPrice(booking.total_price)}
+                </span>
+                <span>
+                  Booked: {formatDate(booking.booking_datetime)}
+                </span>
+              </div>
+
+              {booking.status?.toLowerCase() === "confirmed" && (
+                <button
+                  className="cancel-booking-button"
+                  onClick={() => handleCancelBooking(booking.id)}
+                >
+                  Cancel booking
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  </div>
+)}
+
+      {authMode && (
+        <div
+          className="modal-backdrop"
+          onClick={() => setAuthMode(null)}
+        >
+          <div
+            className="event-modal auth-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              className="modal-close"
+              onClick={() => setAuthMode(null)}
+            >
+              <X size={20} />
+            </button>
+
+            <div className="section-kicker">WELCOME TO EVENTORA</div>
+
+            <h2>
+              {authMode === "login"
+                ? "Good to see you."
+                : "Find your next thing."}
+            </h2>
+
+            <p className="auth-subtitle">
+              {authMode === "login"
+                ? "Log in to continue discovering experiences."
+                : "Create an account and start exploring."}
+            </p>
+
+            <form onSubmit={handleAuthSubmit} className="auth-form">
+              {authMode === "register" && (
+                <label>
+                  Username
+                  <input
+                    type="text"
+                    required
+                    minLength={3}
+                    maxLength={50}
+                    placeholder="Your name"
+                    value={authForm.username}
+                    onChange={(e) =>
+                      setAuthForm({
+                        ...authForm,
+                        username: e.target.value,
+                      })
+                    }
+                  />
+                </label>
+              )}
+
+              <label>
+                Email address
+                <input
+                  type="email"
+                  required
+                  placeholder="you@example.com"
+                  value={authForm.email}
+                  onChange={(e) =>
+                    setAuthForm({
+                      ...authForm,
+                      email: e.target.value,
+                    })
+                  }
+                />
+              </label>
+
+              <label>
+                Password
+                <input
+                  type="password"
+                  required
+                  minLength={authMode === "register" ? 8 : undefined}
+                  maxLength={authMode === "register" ? 128 : undefined}
+                  placeholder="Enter your password"
+                  value={authForm.password}
+                  onChange={(e) =>
+                    setAuthForm({
+                      ...authForm,
+                      password: e.target.value,
+                    })
+                  }
+                />
+              </label>
+
+              {authError && (
+                <div className="auth-error">{authError}</div>
+              )}
+
+              {authMessage && (
+                <div className="auth-success">{authMessage}</div>
+              )}
+
+              <button
+                type="submit"
+                className="featured-button auth-submit"
+                disabled={authLoading}
+              >
+                {authLoading
+                  ? "Please wait..."
+                  : authMode === "login"
+                    ? "Log in"
+                    : "Create account"}
+                <ArrowRight size={17} />
+              </button>
+            </form>
+
+            <p className="auth-switch">
+              {authMode === "login"
+                ? "New to Eventora?"
+                : "Already have an account?"}
+
+              <button
+                onClick={() => {
+                  setAuthMode(authMode === "login" ? "register" : "login");
+                  setAuthError("");
+                  setAuthMessage("");
+                }}
+              >
+                {authMode === "login" ? "Create account" : "Log in"}
+              </button>
+            </p>
+          </div>
+        </div>
+      )}
 
       {selectedEvent && (
         <div className="modal-backdrop" onClick={() => setSelectedEvent(null)}>
@@ -358,14 +807,58 @@ function App() {
             <div className="modal-seats">
               {selectedEvent.seats_available} seats currently available
             </div>
+
+            <label className="booking-quantity">
+              Number of tickets
+              <input
+                type="number"
+                min="1"
+                max={selectedEvent.seats_available}
+                value={bookingTickets}
+                onChange={(e) =>
+                  setBookingTickets(
+                    Math.max(1, Math.min(
+                      Number(e.target.value) || 1,
+                      selectedEvent.seats_available
+                    ))
+                  )
+                }
+                disabled={selectedEvent.seats_available < 1}
+              />
+            </label>
+
+            <div className="modal-price">
+              <small>TOTAL PRICE</small>
+              <strong>
+                {formatPrice(selectedEvent.ticket_price * bookingTickets)}
+              </strong>
+            </div>
+
+            {bookingError && (
+              <div className="auth-error">{bookingError}</div>
+            )}
+
+            {bookingMessage && (
+              <div className="auth-success">{bookingMessage}</div>
+            )}
+
             <button
               className="featured-button modal-book-button"
-              onClick={() => alert("Booking will be connected in Phase 2.")}
-              disabled={selectedEvent.seats_available < 1}
+              onClick={handleBooking}
+              disabled={
+                bookingLoading ||
+                selectedEvent.seats_available < 1 ||
+                bookingTickets < 1
+              }
             >
-              {selectedEvent.seats_available < 1 ? "Sold out" : "Book tickets"}
+              {bookingLoading
+                ? "Booking..."
+                : selectedEvent.seats_available < 1
+                  ? "Sold out"
+                  : "Book tickets"}
               <ArrowRight size={17} />
             </button>
+            
           </div>
         </div>
       )}
