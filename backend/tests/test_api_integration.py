@@ -148,6 +148,69 @@ def test_event_list_is_public(client, sample_event):
     assert response.json()[0]["event_code"] == sample_event.event_code
 
 
+def test_list_events_excludes_past_events(client, db_session, sample_event):
+    from datetime import datetime, timedelta, timezone
+
+    past_event = Event(
+        event_code="PAST-EVENT-001",
+        name="Past Event",
+        venue="Old Venue",
+        category="Technology",
+        event_datetime=datetime.now(timezone.utc) - timedelta(days=1),
+        ticket_price=Decimal("200.00"),
+        seats_available=50,
+    )
+
+    db_session.add(past_event)
+    db_session.commit()
+
+    response = client.get("/events/")
+
+    assert response.status_code == 200
+
+    event_ids = [event["id"] for event in response.json()]
+
+    assert sample_event.id in event_ids
+    assert past_event.id not in event_ids
+
+
+def test_list_events_returns_only_future_events(client, db_session):
+    from datetime import datetime, timedelta, timezone
+
+    past_event = Event(
+        event_code="PAST-EVENT-002",
+        name="Past Event Two",
+        venue="Old Venue",
+        category="Technology",
+        event_datetime=datetime.now(timezone.utc) - timedelta(days=2),
+        ticket_price=Decimal("200.00"),
+        seats_available=50,
+    )
+
+    future_event = Event(
+        event_code="FUTURE-EVENT-002",
+        name="Future Event",
+        venue="New Venue",
+        category="Technology",
+        event_datetime=datetime.now(timezone.utc) + timedelta(days=2),
+        ticket_price=Decimal("300.00"),
+        seats_available=50,
+    )
+
+    db_session.add_all([past_event, future_event])
+    db_session.commit()
+
+    response = client.get("/events/")
+
+    assert response.status_code == 200
+
+    event_names = [event["name"] for event in response.json()]
+
+    assert "Future Event" in event_names
+    assert "Past Event Two" not in event_names
+
+
+
 
 def test_events_can_be_searched_by_name(client, sample_event):
     response = client.get(
@@ -572,6 +635,84 @@ def test_cancellation_restores_available_seats(
     db_session.refresh(sample_event)
 
     assert sample_event.seats_available == 100
+
+
+
+def test_user_cannot_cancel_another_users_booking(
+    client,
+    user_headers,
+    admin_headers,
+    sample_event,
+):
+    booking_response = client.post(
+        "/bookings/",
+        json={
+            "event_id": sample_event.id,
+            "tickets": 2,
+        },
+        headers=admin_headers,
+    )
+
+    assert booking_response.status_code == 201
+    booking_id = booking_response.json()["id"]
+
+    response = client.post(
+        f"/bookings/{booking_id}/cancel",
+        headers=user_headers,
+    )
+
+    assert response.status_code == 404
+
+
+def test_cancelled_booking_does_not_restore_seats_twice(
+    client,
+    admin_headers,
+    sample_event,
+):
+    booking_response = client.post(
+        "/bookings/",
+        json={
+            "event_id": sample_event.id,
+            "tickets": 3,
+        },
+        headers=admin_headers,
+    )
+
+    assert booking_response.status_code == 201
+    booking_id = booking_response.json()["id"]
+
+    first_response = client.post(
+        f"/bookings/{booking_id}/cancel",
+        headers=admin_headers,
+    )
+
+    assert first_response.status_code == 200
+
+    second_response = client.post(
+        f"/bookings/{booking_id}/cancel",
+        headers=admin_headers,
+    )
+
+    assert second_response.status_code == 409
+
+
+def test_booking_rejects_zero_tickets(
+    client,
+    user_headers,
+    sample_event,
+):
+    response = client.post(
+        "/bookings/",
+        json={
+            "event_id": sample_event.id,
+            "tickets": 0,
+        },
+        headers=user_headers,
+    )
+
+    assert response.status_code == 422
+
+
 
 
 def test_booking_cannot_be_cancelled_twice(

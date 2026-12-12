@@ -62,7 +62,9 @@ def list_events(
     category: str | None = Query(default=None, min_length=2),
     db: Session = Depends(get_db),
 ):
-    query = db.query(Event)
+    query = db.query(Event).filter(
+    Event.event_datetime > datetime.now()
+)
 
     if search:
         search_term = f"%{search.strip()}%"
@@ -191,6 +193,7 @@ def add_event_seats(
 
 
 @router.patch("/{event_id}", response_model=EventResponse)
+@router.put("/{event_id}", response_model=EventResponse)
 def update_event(
     event_id: int,
     request: EventUpdate,
