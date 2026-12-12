@@ -1045,3 +1045,63 @@
   background: #ff7540;
   color: white;
 }
+
+.admin-modal {
+  max-height: 85vh;
+  overflow-y: auto;
+}
+
+.admin-modal .auth-form {
+  margin-top: 20px;
+}
+
+.admin-event-list {
+  margin-top: 30px;
+  border-top: 1px solid #514b40;
+  padding-top: 20px;
+}
+
+.admin-event-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 0;
+  border-bottom: 1px solid #514b40;
+}
+
+.admin-event-item p {
+  margin: 6px 0 0;
+  color: #c1b8a7;
+  font-size: 12px;
+}
+
+.admin-event-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-event-actions button {
+  padding: 8px 10px;
+  border: 1px solid #ff7540;
+  border-radius: 5px;
+  background: transparent;
+  color: #ff7540;
+  cursor: pointer;
+}
+
+.admin-action-form {
+  margin-top: 24px;
+  padding: 20px;
+  border: 1px solid #514b40;
+  border-radius: 10px;
+}
+
+.admin-action-form h3 {
+  margin-bottom: 12px;
+}
+
+.admin-action-form button {
+  margin-top: 8px;
+}

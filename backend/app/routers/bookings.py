@@ -89,6 +89,7 @@ def create_booking(
         raise
 
 
+@router.get("/me", response_model=list[BookingResponse])
 @router.get("/my", response_model=list[BookingResponse])
 def get_my_bookings(
     db: Session = Depends(get_db),

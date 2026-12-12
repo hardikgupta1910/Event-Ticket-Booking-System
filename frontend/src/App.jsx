@@ -47,10 +47,28 @@ function App() {
   const [bookingLoading, setBookingLoading] = useState(false);
   const [bookingError, setBookingError] = useState("");
   const [bookingMessage, setBookingMessage] = useState("");
-const [bookings, setBookings] = useState([]);
-const [bookingsOpen, setBookingsOpen] = useState(false);
-const [bookingsLoading, setBookingsLoading] = useState(false);
-const [bookingsError, setBookingsError] = useState("");
+  const [bookings, setBookings] = useState([]);
+  const [bookingsOpen, setBookingsOpen] = useState(false);
+  const [bookingsLoading, setBookingsLoading] = useState(false);
+  const [bookingsError, setBookingsError] = useState("");
+  const [adminOpen, setAdminOpen] = useState(false);
+  const [adminLoading, setAdminLoading] = useState(false);
+  const [adminError, setAdminError] = useState("");
+  const [adminMessage, setAdminMessage] = useState("");
+
+  const [eventForm, setEventForm] = useState({
+    event_code: "",
+    name: "",
+    venue: "",
+    category: "Technology",
+    event_datetime: "",
+    ticket_price: "",
+    seats_available: "",
+  });
+
+  const [editingEvent, setEditingEvent] = useState(null);
+  const [seatEvent, setSeatEvent] = useState(null);
+  const [additionalSeats, setAdditionalSeats] = useState("");
 
 
 
@@ -254,65 +272,201 @@ const [bookingsError, setBookingsError] = useState("");
   }
 
   async function loadMyBookings() {
-  const token = localStorage.getItem("access_token");
+    const token = localStorage.getItem("access_token");
 
-  setBookingsLoading(true);
-  setBookingsError("");
+    setBookingsLoading(true);
+    setBookingsError("");
 
-  try {
-    const response = await axios.get(`${API}/bookings/my`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    });
-
-    setBookings(response.data);
-  } catch (err) {
-    setBookingsError(
-      err.response?.data?.detail || "Unable to load your bookings."
-    );
-  } finally {
-    setBookingsLoading(false);
-  }
-}
-
-async function handleOpenBookings() {
-  if (!currentUser) {
-    openAuth("login");
-    return;
-  }
-
-  setBookingsOpen(true);
-  await loadMyBookings();
-}
-
-async function handleCancelBooking(bookingId) {
-  const confirmed = window.confirm(
-    "Are you sure you want to cancel this booking?"
-  );
-
-  if (!confirmed) return;
-
-  const token = localStorage.getItem("access_token");
-
-  try {
-    await axios.post(
-      `${API}/bookings/${bookingId}/cancel`,
-      {},
-      {
+    try {
+      const response = await axios.get(`${API}/bookings/my`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
-      }
+      });
+
+      setBookings(response.data);
+    } catch (err) {
+      setBookingsError(
+        err.response?.data?.detail || "Unable to load your bookings."
+      );
+    } finally {
+      setBookingsLoading(false);
+    }
+  }
+
+  async function handleOpenBookings() {
+    if (!currentUser) {
+      openAuth("login");
+      return;
+    }
+
+    setBookingsOpen(true);
+    await loadMyBookings();
+  }
+
+  async function handleCancelBooking(bookingId) {
+    const confirmed = window.confirm(
+      "Are you sure you want to cancel this booking?"
     );
 
-    await loadMyBookings();
-  } catch (err) {
-    setBookingsError(
-      err.response?.data?.detail || "Unable to cancel this booking."
-    );
+    if (!confirmed) return;
+
+    const token = localStorage.getItem("access_token");
+
+    try {
+      await axios.post(
+        `${API}/bookings/${bookingId}/cancel`,
+        {},
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      await loadMyBookings();
+    } catch (err) {
+      setBookingsError(
+        err.response?.data?.detail || "Unable to cancel this booking."
+      );
+    }
   }
-}
+
+  async function handleCreateEvent(e) {
+    e.preventDefault();
+
+    const token = localStorage.getItem("access_token");
+
+    setAdminLoading(true);
+    setAdminError("");
+    setAdminMessage("");
+
+    try {
+      await axios.post(
+        `${API}/events/`,
+        {
+          ...eventForm,
+          ticket_price: Number(eventForm.ticket_price),
+          seats_available: Number(eventForm.seats_available),
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      setAdminMessage("Event created successfully!");
+
+      setEventForm({
+        event_code: "",
+        name: "",
+        venue: "",
+        category: "Technology",
+        event_datetime: "",
+        ticket_price: "",
+        seats_available: "",
+      });
+
+      setSearch("");
+      setActiveCategory("All Events");
+    } catch (err) {
+      setAdminError(
+        err.response?.data?.detail || "Unable to create event."
+      );
+    } finally {
+      setAdminLoading(false);
+    }
+  }
+
+
+  async function handleUpdateEvent(e) {
+    e.preventDefault();
+
+    const token = localStorage.getItem("access_token");
+
+    try {
+      await axios.put(
+        `${API}/events/${editingEvent.id}`,
+        {
+          ...editingEvent,
+          ticket_price: Number(editingEvent.ticket_price),
+          seats_available: Number(editingEvent.seats_available),
+        },
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+
+      setEditingEvent(null);
+      setAdminMessage("Event updated successfully!");
+
+      await refreshEvents();
+    } catch (err) {
+      setAdminError(
+        err.response?.data?.detail || "Unable to update event."
+      );
+    }
+  }
+
+  async function handleDeleteEvent(eventId) {
+    if (!window.confirm("Are you sure you want to delete this event?")) {
+      return;
+    }
+
+    const token = localStorage.getItem("access_token");
+
+    try {
+      await axios.delete(`${API}/events/${eventId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      setAdminMessage("Event deleted successfully!");
+      await refreshEvents();
+    } catch (err) {
+      setAdminError(
+        err.response?.data?.detail || "Unable to delete event."
+      );
+    }
+  }
+
+  async function handleAddSeats(e) {
+    e.preventDefault();
+
+    const token = localStorage.getItem("access_token");
+
+    try {
+      await axios.post(
+        `${API}/events/${seatEvent.id}/add-seats`,
+        { seats: Number(additionalSeats) },
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+
+      setSeatEvent(null);
+      setAdditionalSeats("");
+      setAdminMessage("Seats added successfully!");
+
+      await refreshEvents();
+    } catch (err) {
+      setAdminError(
+        err.response?.data?.detail || "Unable to add seats."
+      );
+    }
+  }
+
+  async function refreshEvents() {
+    const params = {};
+
+    if (search.trim()) params.search = search.trim();
+    if (activeCategory !== "All Events") {
+      params.category = activeCategory;
+    }
+
+    const response = await axios.get(`${API}/events/`, { params });
+    setEvents(response.data);
+  }
 
   function openAuth(mode) {
     setAuthMode(mode);
@@ -339,19 +493,32 @@ async function handleCancelBooking(bookingId) {
 
         <div className="nav-actions">
           {currentUser ? (
-           <>
-  <span className="nav-user">
-    Hi, {currentUser.username}
-  </span>
+            <>
+              <span className="nav-user">
+                Hi, {currentUser.username}
+              </span>
 
-  <button className="nav-login" onClick={handleOpenBookings}>
-    My Bookings
-  </button>
+              {String(currentUser.role).toUpperCase() === "ADMIN" && (
+                <button
+                  className="nav-login"
+                  onClick={() => {
+                    setAdminOpen(true);
+                    setAdminError("");
+                    setAdminMessage("");
+                  }}
+                >
+                  Admin Panel
+                </button>
+              )}
 
-  <button className="nav-login" onClick={handleLogout}>
-    Log out
-  </button>
-</>
+              <button className="nav-login" onClick={handleOpenBookings}>
+                My Bookings
+              </button>
+
+              <button className="nav-login" onClick={handleLogout}>
+                Log out
+              </button>
+            </>
           ) : (
             <>
               <button className="nav-login" onClick={() => openAuth("login")}>
@@ -578,84 +745,319 @@ async function handleCancelBooking(bookingId) {
         <span>© 2026 EVENTORA</span>
       </footer>
       {bookingsOpen && (
-  <div
-    className="modal-backdrop"
-    onClick={() => setBookingsOpen(false)}
-  >
-    <div
-      className="event-modal bookings-modal"
-      onClick={(e) => e.stopPropagation()}
-    >
-      <button
-        className="modal-close"
-        onClick={() => setBookingsOpen(false)}
-      >
-        <X size={20} />
-      </button>
+        <div
+          className="modal-backdrop"
+          onClick={() => setBookingsOpen(false)}
+        >
+          <div
+            className="event-modal bookings-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              className="modal-close"
+              onClick={() => setBookingsOpen(false)}
+            >
+              <X size={20} />
+            </button>
 
-      <div className="section-kicker">YOUR EXPERIENCES</div>
-      <h2>My Bookings.</h2>
-      <p className="auth-subtitle">
-        All your event reservations in one place.
-      </p>
+            <div className="section-kicker">YOUR EXPERIENCES</div>
+            <h2>My Bookings.</h2>
+            <p className="auth-subtitle">
+              All your event reservations in one place.
+            </p>
 
-      {bookingsLoading ? (
-        <div className="loading-state">
-          <div className="loader" />
-          <p>Loading your bookings...</p>
-        </div>
-      ) : bookingsError ? (
-        <div className="auth-error">{bookingsError}</div>
-      ) : bookings.length === 0 ? (
-        <div className="empty-state">
-          <Ticket size={32} />
-          <h3>No bookings yet.</h3>
-          <p>Your confirmed bookings will appear here.</p>
-        </div>
-      ) : (
-        <div className="bookings-list">
-          {bookings.map((booking) => (
-            <div className="booking-item" key={booking.id}>
-              <div className="booking-item-header">
-                <span>BOOKING #{booking.id}</span>
-                <span
-                  className={`booking-status ${
-                    booking.status?.toLowerCase() === "confirmed"
-                      ? "status-confirmed"
-                      : "status-cancelled"
-                  }`}
-                >
-                  {booking.status}
-                </span>
+            {bookingsLoading ? (
+              <div className="loading-state">
+                <div className="loader" />
+                <p>Loading your bookings...</p>
               </div>
-
-              <h3>Event #{booking.event_id}</h3>
-
-              <div className="booking-details">
-                <span>Tickets: {booking.tickets}</span>
-                <span>
-                  Total: {formatPrice(booking.total_price)}
-                </span>
-                <span>
-                  Booked: {formatDate(booking.booking_datetime)}
-                </span>
+            ) : bookingsError ? (
+              <div className="auth-error">{bookingsError}</div>
+            ) : bookings.length === 0 ? (
+              <div className="empty-state">
+                <Ticket size={32} />
+                <h3>No bookings yet.</h3>
+                <p>Your confirmed bookings will appear here.</p>
               </div>
+            ) : (
+              <div className="bookings-list">
+                {bookings.map((booking) => (
+                  <div className="booking-item" key={booking.id}>
+                    <div className="booking-item-header">
+                      <span>BOOKING #{booking.id}</span>
+                      <span
+                        className={`booking-status ${booking.status?.toLowerCase() === "confirmed"
+                          ? "status-confirmed"
+                          : "status-cancelled"
+                          }`}
+                      >
+                        {booking.status}
+                      </span>
+                    </div>
 
-              {booking.status?.toLowerCase() === "confirmed" && (
-                <button
-                  className="cancel-booking-button"
-                  onClick={() => handleCancelBooking(booking.id)}
-                >
-                  Cancel booking
-                </button>
-              )}
-            </div>
-          ))}
+                    <h3>Event #{booking.event_id}</h3>
+
+                    <div className="booking-details">
+                      <span>Tickets: {booking.tickets}</span>
+                      <span>
+                        Total: {formatPrice(booking.total_price)}
+                      </span>
+                      <span>
+                        Booked: {formatDate(booking.booking_datetime)}
+                      </span>
+                    </div>
+
+                    {booking.status?.toLowerCase() === "confirmed" && (
+                      <button
+                        className="cancel-booking-button"
+                        onClick={() => handleCancelBooking(booking.id)}
+                      >
+                        Cancel booking
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
-    </div>
-  </div>
-)}
+
+
+      {adminOpen && currentUser?.role?.toUpperCase() === "ADMIN" && (
+        <div
+          className="modal-backdrop"
+          onClick={() => setAdminOpen(false)}
+        >
+          <div
+            className="event-modal admin-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              className="modal-close"
+              onClick={() => setAdminOpen(false)}
+            >
+              <X size={20} />
+            </button>
+
+            <div className="section-kicker">ADMINISTRATION</div>
+            <h2>Create Event.</h2>
+            <p className="auth-subtitle">
+              Add a new event to Eventora.
+            </p>
+
+            <form onSubmit={handleCreateEvent} className="auth-form">
+              {[
+                ["event_code", "Event Code", "EVT-001"],
+                ["name", "Event Name", "Tech Conference"],
+                ["venue", "Venue", "Indore Convention Centre"],
+                ["event_datetime", "Event Date & Time", ""],
+                ["ticket_price", "Ticket Price (₹)", "499"],
+                ["seats_available", "Available Seats", "100"],
+              ].map(([field, label, placeholder]) => (
+                <label key={field}>
+                  {label}
+                  <input
+                    type={
+                      field === "event_datetime"
+                        ? "datetime-local"
+                        : field === "ticket_price" ||
+                          field === "seats_available"
+                          ? "number"
+                          : "text"
+                    }
+                    required
+                    min={
+                      field === "ticket_price" ||
+                        field === "seats_available"
+                        ? "0"
+                        : undefined
+                    }
+                    step={field === "ticket_price" ? "0.01" : undefined}
+                    placeholder={placeholder}
+                    value={eventForm[field]}
+                    onChange={(e) =>
+                      setEventForm({
+                        ...eventForm,
+                        [field]: e.target.value,
+                      })
+                    }
+                  />
+                </label>
+              ))}
+
+              <label>
+                Category
+                <select
+                  value={eventForm.category}
+                  onChange={(e) =>
+                    setEventForm({
+                      ...eventForm,
+                      category: e.target.value,
+                    })
+                  }
+                >
+                  {["Technology", "Music", "Business", "Sports", "Arts"].map(
+                    (category) => (
+                      <option key={category} value={category}>
+                        {category}
+                      </option>
+                    )
+                  )}
+                </select>
+              </label>
+
+              {adminError && (
+                <div className="auth-error">{adminError}</div>
+              )}
+
+              {adminMessage && (
+                <div className="auth-success">{adminMessage}</div>
+              )}
+
+              <button
+                type="submit"
+                className="featured-button auth-submit"
+                disabled={adminLoading}
+              >
+                {adminLoading ? "Creating..." : "Create Event"}
+                <ArrowRight size={17} />
+              </button>
+            </form>
+
+            <div className="admin-event-list">
+              <h3>Manage Existing Events</h3>
+
+              {events.map((event) => (
+                <div className="admin-event-item" key={event.id}>
+                  <div>
+                    <strong>{event.name}</strong>
+                    <p>{event.event_code} · {event.seats_available} seats</p>
+                  </div>
+
+                  <div className="admin-event-actions">
+                    <button onClick={() => setEditingEvent({ ...event })}>
+                      Edit
+                    </button>
+
+                    <button onClick={() => {
+                      setSeatEvent(event);
+                      setAdditionalSeats("");
+                    }}>
+                      Add Seats
+                    </button>
+
+                    <button onClick={() => handleDeleteEvent(event.id)}>
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            {editingEvent && (
+              <form onSubmit={handleUpdateEvent} className="auth-form admin-action-form">
+                <h3>Edit Event: {editingEvent.name}</h3>
+
+                {[
+                  ["event_code", "Event Code"],
+                  ["name", "Event Name"],
+                  ["venue", "Venue"],
+                  ["ticket_price", "Ticket Price"],
+                  ["seats_available", "Available Seats"],
+                ].map(([field, label]) => (
+                  <label key={field}>
+                    {label}
+                    <input
+                      type={field === "ticket_price" || field === "seats_available" ? "number" : "text"}
+                      required
+                      value={editingEvent[field] ?? ""}
+                      onChange={(e) =>
+                        setEditingEvent({
+                          ...editingEvent,
+                          [field]: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+                ))}
+
+                <label>
+                  Event Date & Time
+                  <input
+                    type="datetime-local"
+                    required
+                    value={editingEvent.event_datetime?.slice(0, 16) || ""}
+                    onChange={(e) =>
+                      setEditingEvent({
+                        ...editingEvent,
+                        event_datetime: e.target.value,
+                      })
+                    }
+                  />
+                </label>
+
+                <label>
+                  Category
+                  <select
+                    value={editingEvent.category}
+                    onChange={(e) =>
+                      setEditingEvent({
+                        ...editingEvent,
+                        category: e.target.value,
+                      })
+                    }
+                  >
+                    {["Technology", "Music", "Business", "Sports", "Arts"].map((category) => (
+                      <option key={category} value={category}>{category}</option>
+                    ))}
+                  </select>
+                </label>
+
+                <button type="submit" className="featured-button">
+                  Save Changes
+                </button>
+
+                <button type="button" className="nav-login" onClick={() => setEditingEvent(null)}>
+                  Cancel
+                </button>
+              </form>
+            )}
+
+            {seatEvent && (
+              <form onSubmit={handleAddSeats} className="auth-form admin-action-form">
+                <h3>Add Seats: {seatEvent.name}</h3>
+
+                <p>Currently available: {seatEvent.seats_available}</p>
+
+                <label>
+                  Additional Seats
+                  <input
+                    type="number"
+                    min="1"
+                    required
+                    value={additionalSeats}
+                    onChange={(e) => setAdditionalSeats(e.target.value)}
+                    placeholder="Enter number of seats"
+                  />
+                </label>
+
+                <button type="submit" className="featured-button">
+                  Add Seats
+                </button>
+
+                <button
+                  type="button"
+                  className="nav-login"
+                  onClick={() => setSeatEvent(null)}
+                >
+                  Cancel
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
 
       {authMode && (
         <div
@@ -783,6 +1185,7 @@ async function handleCancelBooking(bookingId) {
         </div>
       )}
 
+
       {selectedEvent && (
         <div className="modal-backdrop" onClick={() => setSelectedEvent(null)}>
           <div className="event-modal" onClick={(e) => e.stopPropagation()}>
@@ -858,7 +1261,7 @@ async function handleCancelBooking(bookingId) {
                   : "Book tickets"}
               <ArrowRight size={17} />
             </button>
-            
+
           </div>
         </div>
       )}
