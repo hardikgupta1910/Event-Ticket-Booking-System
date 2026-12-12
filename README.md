@@ -113,7 +113,7 @@ git clone https://github.com/YOUR_USERNAME/event-ticket-booking-system.git
 cd event-ticket-booking-system
 ```
 
-Replace `YOUR_USERNAME` with your GitHub username.
+Replace `hardikgupta1910` with your GitHub username.
 
 ### 2. Backend Setup
 
@@ -291,7 +291,27 @@ The generated production files are placed in the `dist/` directory.
 
 ## Screenshots
 
-Add application screenshots to a folder such as `screenshots/` and reference them below.
+### Homepage
+![Homepage](screenshots/homepage-hero.png)
+
+### Events Listing
+![Events](screenshots/events-listing.png)
+
+### Authentication
+![Login](screenshots/login.png)
+![Register](screenshots/register.png)
+
+### Ticket Booking
+![Ticket Booking](screenshots/ticket-booking.png)
+
+### My Bookings
+![My Bookings](screenshots/my-bookings.png)
+
+### Admin Event Management
+![Event Creation](screenshots/event-creation-1.png)
+![Event Management](screenshots/event-creation-2.png)
+
+
 
 Suggested screenshots:
 
